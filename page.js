@@ -75,44 +75,15 @@ function getEngines(entries = []) {
   return engines;
 }
 
-function renderProviderPicker(container, style, engines, label, activeId, selectEngine) {
-  if (style === "hidden" || engines.size < 2) return;
-
-  if (style === "select") {
-    const caption = document.createElement("label");
-    const select = document.createElement("select");
-    select.className = "provider-select";
-    for (const engine of engines.values()) {
-      select.add(new Option(engine.label, engine.id));
-    }
-    select.value = activeId;
-    select.addEventListener("change", () => selectEngine(select.value));
-    caption.append(label, select);
-    container.append(caption);
-  } else {
-    const group = document.createElement("fieldset");
-    group.className = "provider-group";
-    const legend = document.createElement("legend");
-    legend.textContent = label;
-    const options = document.createElement("div");
-    options.className = "provider-options";
-    for (const engine of engines.values()) {
-      const option = document.createElement("label");
-      const radio = document.createElement("input");
-      const pill = document.createElement("span");
-      radio.type = "radio";
-      radio.name = "provider";
-      radio.value = engine.id;
-      radio.checked = engine.id === activeId;
-      radio.addEventListener("change", () => selectEngine(radio.value));
-      pill.textContent = engine.label;
-      option.append(radio, pill);
-      options.append(option);
-    }
-    group.append(legend, options);
-    container.append(group);
+function renderProviderPicker(select, style, engines, label, activeId, selectEngine) {
+  if (style === "hidden") return;
+  select.setAttribute("aria-label", label);
+  for (const engine of engines.values()) {
+    select.add(new Option(engine.label, engine.id));
   }
-  container.hidden = false;
+  select.value = activeId;
+  select.addEventListener("change", () => selectEngine(select.value));
+  select.hidden = false;
 }
 
 function makeSearchUrl(template, query) {
@@ -192,7 +163,7 @@ function renderSearch(settings = {}) {
 
   if (settings.focusKey) {
     document.addEventListener("keydown", (event) => {
-      if (event.key !== settings.focusKey || event.defaultPrevented || event.isComposing
+      if (byId("settings-panel").open || event.key !== settings.focusKey || event.defaultPrevented || event.isComposing
           || event.ctrlKey || event.metaKey || event.altKey
           || event.target.isContentEditable || event.target.closest?.("input, textarea, select")) return;
       event.preventDefault();
@@ -278,7 +249,7 @@ function widgetDocument(html, css) {
 
 function makeWidget(item, columns) {
   const address = parseUrl(item.url, httpProtocols);
-  const isHtml = typeof item.html === "string";
+  const isHtml = item.type === "html" || (item.type !== "url" && typeof item.html === "string");
   if (!isHtml && !address) return null;
   const card = document.createElement("article");
   const title = document.createElement("h2");
@@ -302,7 +273,7 @@ function makeWidget(item, columns) {
 
   card.append(title);
   if (isHtml) {
-    frame.srcdoc = widgetDocument(item.html, typeof item.css === "string" ? item.css : "");
+    frame.srcdoc = widgetDocument(item.html ?? "", typeof item.css === "string" ? item.css : "");
   } else {
     frame.src = address.href;
     const externalLink = document.createElement("a");
@@ -331,13 +302,31 @@ function renderWidgets(settings = {}) {
   section.hidden = !section.childElementCount;
 }
 
+let paintedColors = [];
+
+function paintAppearance(config) {
+  const theme = themeFor(config.theme ?? {});
+  root.dataset.theme = theme.mode;
+  root.dataset.preset = theme.id;
+  for (const name of paintedColors) root.style.removeProperty(name);
+  applyVariables(root, theme.light, "light-");
+  applyVariables(root, theme.dark, "dark-");
+  paintedColors = [
+    ...Object.keys(theme.light).map((name) => `--light-${name}`),
+    ...Object.keys(theme.dark).map((name) => `--dark-${name}`),
+  ];
+
+  const wallpaper = wallpaperFor(config.wallpaper ?? {});
+  const source = imageUrl(wallpaper.image);
+  root.toggleAttribute("data-wallpaper", Boolean(source));
+  root.style.setProperty("--wallpaper-image", source ? `url(${JSON.stringify(source)})` : "none");
+  root.style.setProperty("--wallpaper-shade", `${wallpaper.shade}%`);
+}
+
 function initialize(config) {
   if (!config || typeof config !== "object") throw new Error("Missing config");
   document.title = config.pageTitle || "Новая вкладка";
-  const theme = config.theme ?? {};
-  root.dataset.theme = ["light", "dark"].includes(theme.mode) ? theme.mode : "auto";
-  applyVariables(root, theme.light, "light-");
-  applyVariables(root, theme.dark, "dark-");
+  paintAppearance(config);
   const layout = config.layout ?? {};
   applyVariables(root, {
     "max-width": layout.maxWidth,
@@ -364,8 +353,11 @@ function initialize(config) {
   byId("dashboard").prepend(...ordered.map(byId));
 }
 
+const pageDefaults = window.START_PAGE_CONFIG;
+const pageSettings = loadPageSettings(pageDefaults);
+
 try {
-  initialize(window.START_PAGE_CONFIG);
+  initialize(pageSettings);
 } catch (error) {
   console.error(error);
   const status = byId("config-status");

@@ -1,9 +1,10 @@
-// Сохраните этот файл в UTF-8 и обновите новую вкладку после изменений.
+// Исходные настройки в UTF-8. Сохранённые в интерфейсе настройки имеют приоритет.
 window.START_PAGE_CONFIG = {
   pageTitle: "Новая вкладка",
 
   theme: {
-    mode: "auto", // auto, light или dark
+    preset: "neon", // neon, violet, arctic, paper или chrome
+    mode: "preset", // preset, auto, light или dark
     // Пустые объекты используют встроенные цвета. Значения — обычный CSS.
     // Свойства: background, text, muted, surface, border, hover, accent,
     // on-accent, accent-soft, accent-ink, shadow, brand-mark, brand-ink.
@@ -15,6 +16,11 @@ window.START_PAGE_CONFIG = {
       // background: "#181b23",
       // accent: "#a9c5ff",
     },
+  },
+  wallpaper: {
+    id: "none", // none, aurora, city, dunes или custom
+    image: "", // Адрес либо загруженное в настройках изображение
+    shade: 48, // Затемнение или осветление, от 0 до 90
   },
 
   layout: {
@@ -45,7 +51,7 @@ window.START_PAGE_CONFIG = {
     buttonLabel: "Найти",
     switchLabel: "Поисковик",
     defaultEngine: "browser",
-    quickSwitch: "buttons", // buttons, select или hidden
+    quickSwitch: "select", // select или hidden
     rememberSelection: true,
     openInNewTab: false,
     focusKey: "/",
@@ -77,23 +83,18 @@ window.START_PAGE_CONFIG = {
     items: [
       {
         id: "mail", label: "Почта", url: "https://mail.google.com/", icon: "M",
-        appearance: { "icon-background": "#fbe7e5", "icon-color": "#9a3426" },
       },
       {
         id: "calendar", label: "Календарь", url: "https://calendar.google.com/", icon: "31",
-        appearance: { "icon-background": "#e4edff", "icon-color": "#284e97" },
       },
       {
         id: "youtube", label: "YouTube", url: "https://www.youtube.com/", icon: "▶",
-        appearance: { "icon-background": "#fbe7eb", "icon-color": "#a82b48" },
       },
       {
         id: "github", label: "GitHub", url: "https://github.com/", icon: "GH",
-        appearance: { "icon-background": "#ece9f8", "icon-color": "#554183" },
       },
       {
         id: "wikipedia", label: "Википедия", url: "https://ru.wikipedia.org/", icon: "W",
-        appearance: { "icon-background": "#e3efea", "icon-color": "#275745" },
       },
       // Для картинки добавьте image: "./images/icon.png".
       // showLabel: false оставляет только значок. openInNewTab работает для каждого ярлыка.

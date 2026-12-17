@@ -6,10 +6,17 @@
   <meta name="color-scheme" content="light dark">
   <title>Новая вкладка</title>
   <link rel="stylesheet" href="page.css">
+  <link rel="stylesheet" href="settings.css">
   <script defer src="config.js"></script>
+  <script defer src="preferences.js"></script>
   <script defer src="page.js"></script>
+  <script defer src="settings.js"></script>
 </head>
 <body>
+  <button type="button" class="settings-launch" id="settings-launch" aria-haspopup="dialog">
+    <span class="settings-symbol" aria-hidden="true">⚙</span>
+    Настройки
+  </button>
   <main class="dashboard" id="dashboard">
     <header class="brand" id="brand" hidden>
       <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
@@ -21,9 +28,9 @@
       <form class="search-form" id="search-form" role="search">
         <span class="search-icon" aria-hidden="true"></span>
         <input id="query" type="search" aria-label="Поисковый запрос" autocomplete="off">
+        <select class="provider-select" id="search-providers" aria-label="Поисковик" hidden></select>
         <button type="submit" class="search-submit" id="search-submit">Найти</button>
       </form>
-      <div class="search-providers" id="search-providers" hidden></div>
       <p class="search-status" id="search-status" role="status" hidden></p>
     </section>
 
@@ -35,5 +42,23 @@
     <section class="widgets" id="widgets" aria-label="Встроенные блоки" hidden></section>
     <p class="config-status" id="config-status" role="alert" hidden></p>
   </main>
+  <dialog class="settings-panel" id="settings-panel" aria-labelledby="settings-heading">
+    <header class="settings-header">
+      <h2 id="settings-heading">Настройки</h2>
+      <button type="button" id="settings-close" class="settings-dismiss" aria-label="Закрыть настройки">×</button>
+    </header>
+    <form class="settings-form" id="settings-form">
+      <nav class="settings-nav" id="settings-nav" aria-label="Разделы настроек"></nav>
+      <div class="settings-content" id="settings-content"></div>
+      <footer class="settings-footer">
+        <p id="settings-notice" role="status" hidden></p>
+        <div class="settings-actions">
+          <button type="button" class="settings-reset" id="settings-reset">Сбросить</button>
+          <button type="button" class="settings-button" id="settings-cancel">Отмена</button>
+          <button type="submit" class="settings-primary">Сохранить</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
 </body>
 </html>
