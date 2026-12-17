@@ -397,8 +397,37 @@ function renderShortcutSettings() {
     change: (value) => { if (value === "") shortcuts.searchGap = 12; },
   });
   addField(section, "Автоматические иконки сайтов", shortcuts, "autoIcons", { type: "checkbox", fallback: true });
+  addField(section, "Ярлыков на странице", shortcuts, "perPage", {
+    type: "number", min: 0, max: 999, fallback: 12,
+  });
+  section.append(settingNode("p", "0 — перенос только вручную. Ярлыки с заданной страницей остаются на ней, даже если лимит превышен.", "settings-help"));
   addField(section, "Открывать в новой вкладке", shortcuts, "openInNewTab", { type: "checkbox" });
   styleFields(section, shortcuts.appearance ??= {}, SHORTCUT_STYLES);
+  const groups = shortcuts.groups ??= [];
+  const grouped = settingsGroup("Группы ярлыков");
+  itemList(grouped, groups, {
+    addLabel: "Добавить группу",
+    name: (group) => group.title || "Новая группа",
+    create: () => ({ id: newItemId("group", groups), title: "Новая группа", page: 0, align: "stretch" }),
+    change: () => renderSettings(),
+    fields(parent, group, rename) {
+      addField(parent, "Название группы", group, "title", {
+        change: (title) => {
+          rename(title);
+          for (const select of settingsContent.querySelectorAll("select[data-shortcut-group]")) {
+            for (const option of select.options) {
+              if (option.value === group.id) option.textContent = title || group.id;
+            }
+          }
+        },
+      });
+      addField(parent, "Страница группы (0 — автоматически)", group, "page", { type: "number", min: 0, max: 999, fallback: 0 });
+      addField(parent, "Положение на странице", group, "align", {
+        choices: [["stretch", "На всю ширину"], ["start", "Слева"], ["center", "По центру"], ["end", "Справа"]],
+        fallback: "stretch",
+      });
+    },
+  });
   const list = settingsGroup("Мои ярлыки");
   itemList(list, shortcuts.items, {
     addLabel: "Добавить ярлык",
@@ -408,6 +437,15 @@ function renderShortcutSettings() {
       addField(parent, "Название", item, "label", { change: rename });
       addField(parent, "Адрес", item, "url", { placeholder: "https://…" });
       addField(parent, "Идентификатор для CSS", item, "id");
+      const membership = { group: groups.some((group) => group.id === item.group) ? item.group : "" };
+      const groupPicker = addField(parent, "Группа", membership, "group", {
+        choices: [["", "Без группы"], ...groups.map((group) => [group.id, group.title || group.id])],
+        change: (value) => { item.group = value; },
+      });
+      groupPicker.dataset.shortcutGroup = "";
+      addField(parent, "Страница ярлыка (0 — автоматически или из группы)", item, "page", {
+        type: "number", min: 0, max: 999, fallback: 0,
+      });
       addField(parent, "Буквы или эмодзи для значка", item, "icon");
       addField(parent, "Показывать подпись", item, "showLabel", { type: "checkbox", fallback: true });
       const link = { target: item.openInNewTab === undefined ? "inherit" : String(item.openInNewTab) };

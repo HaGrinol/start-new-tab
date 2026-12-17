@@ -228,22 +228,98 @@ function makeShortcut(item, address, defaults) {
   return link;
 }
 
+function shortcutPageNumber(value) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 && number <= 999 ? number : 0;
+}
+
+function arrangeShortcutPages(items, groups, limit) {
+  const placed = new Map();
+  const counts = new Map();
+  const add = (entry, page) => {
+    placed.set(entry, page);
+    counts.set(page, (counts.get(page) ?? 0) + 1);
+  };
+  for (const entry of items) {
+    const page = shortcutPageNumber(entry.item.page) || shortcutPageNumber(groups.get(entry.item.group)?.page);
+    if (page) add(entry, page);
+  }
+  let page = 1;
+  for (const entry of items) {
+    if (placed.has(entry)) continue;
+    while (limit && (counts.get(page) ?? 0) >= limit) page += 1;
+    add(entry, page);
+  }
+  const pages = new Map();
+  for (const entry of items) {
+    const number = placed.get(entry);
+    if (!pages.has(number)) pages.set(number, []);
+    pages.get(number).push(entry);
+  }
+  return new Map([...pages].sort(([first], [second]) => first - second));
+}
+
 function renderShortcuts(settings = {}) {
   if (settings.enabled === false) return;
   const list = byId("shortcut-list");
   const items = Array.isArray(settings.items) ? settings.items : [];
+  const entries = [];
   for (const item of items) {
     const address = parseUrl(item?.url, [...httpProtocols, "mailto:"]);
     if (address && typeof item.label === "string" && item.label.trim()) {
-      list.append(makeShortcut(item, address, settings));
+      entries.push({ item, address });
     }
   }
+  const groups = new Map((settings.groups ?? []).map((group) => [group.id, group]));
+  const limit = Number(settings.perPage ?? 12);
+  const pages = arrangeShortcutPages(entries, groups, Number.isInteger(limit) && limit > 0 ? limit : 0);
+  const pageNumbers = [...pages.keys()];
+  const previous = byId("shortcut-previous");
+  const next = byId("shortcut-next");
+  let current = 0;
+  function drawPage() {
+    const number = pageNumbers[current];
+    const members = new Map();
+    for (const { item, address } of pages.get(number) ?? []) {
+      const group = groups.has(item.group) ? item.group : "";
+      if (!members.has(group)) members.set(group, []);
+      members.get(group).push(makeShortcut(item, address, settings));
+    }
+    list.replaceChildren();
+    for (const id of ["", ...groups.keys()]) {
+      if (!members.has(id)) continue;
+      const group = groups.get(id);
+      const container = document.createElement(group ? "section" : "div");
+      const row = document.createElement("div");
+      row.className = "shortcut-row";
+      if (group) {
+        container.dataset.group = id;
+        if (group.title) {
+          const heading = document.createElement("h3");
+          heading.className = "shortcut-group-title";
+          heading.textContent = group.title;
+          container.append(heading);
+        }
+        container.dataset.align = group.align || "stretch";
+      }
+      row.append(...members.get(id));
+      container.append(row);
+      list.append(container);
+    }
+    byId("shortcut-page-status").textContent = `Страница ${number}`;
+    previous.disabled = current === 0;
+    next.disabled = current === pageNumbers.length - 1;
+  }
+  if (pages.size) drawPage();
+  byId("shortcut-pagination").hidden = pages.size < 2;
+  previous.addEventListener("click", () => { if (current > 0) { current -= 1; drawPage(); if (previous.disabled) next.focus(); } });
+  next.addEventListener("click", () => { if (current < pageNumbers.length - 1) { current += 1; drawPage(); if (next.disabled) previous.focus(); } });
   const title = byId("shortcuts-title");
   title.textContent = settings.title ?? "Ярлыки";
   title.classList.toggle("sr-only", !title.textContent);
   if (!title.textContent) title.textContent = "Ярлыки";
   const section = byId("shortcuts");
-  section.hidden = !list.childElementCount;
+  section.hidden = !pages.size;
   section.toggleAttribute("data-divider", settings.showDivider === true);
   const gap = Number(settings.searchGap ?? 12);
   section.style.setProperty("--search-shortcuts-gap", `${Number.isFinite(gap) ? Math.min(160, Math.max(0, gap)) : 12}px`);

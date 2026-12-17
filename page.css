@@ -69,7 +69,7 @@ button, select { cursor: pointer; }
 
 .dashboard {
   display: grid;
-  inline-size: min(calc(100% - 3rem), var(--layout-max-width, 55rem));
+  inline-size: min(calc(100% - 3rem), var(--layout-max-width, 100rem));
   margin-inline: auto;
   padding-block: max(5.8rem, var(--layout-top-space, clamp(3rem, 11vh, 7rem))) 3.5rem;
 }
@@ -232,11 +232,36 @@ button, select { cursor: pointer; }
 }
 
 .shortcut-list {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.shortcut-row {
   display: flex;
   gap: .7rem;
   flex-wrap: wrap;
 }
 
+[data-group][data-align="start"] { --group-align: start; }
+[data-group][data-align="center"] { --group-align: center; }
+[data-group][data-align="end"] { --group-align: end; }
+[data-group] { text-align: var(--group-align, start); }
+[data-group] .shortcut-row { justify-content: var(--group-align, normal); }
+[data-group]:is([data-align="start"], [data-align="center"], [data-align="end"]) .shortcut {
+  flex-grow: 0;
+}
+
+.shortcut-group-title { margin: 0 0 .45rem; color: var(--muted); font-size: .85rem; }
+.shortcut-pagination { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-block-start: .95rem; }
+.shortcut-pagination button {
+  padding: .3rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  color: var(--accent-ink);
+  background: var(--surface);
+}
+.shortcut-pagination button:disabled { opacity: .4; cursor: default; }
+.shortcut-pagination span { color: var(--muted); font-size: .82rem; }
 .shortcut {
   min-inline-size: 0;
   max-inline-size: 100%;

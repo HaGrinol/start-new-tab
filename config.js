@@ -25,7 +25,7 @@ window.START_PAGE_CONFIG = {
 
   layout: {
     order: ["brand", "search", "shortcuts", "widgets"],
-    maxWidth: "55rem",
+    maxWidth: "100rem",
     topSpace: "clamp(3rem, 11vh, 7rem)",
     gap: "2.5rem",
     // background принимает цвет, градиент или url("./images/wallpaper.jpg").
@@ -74,6 +74,10 @@ window.START_PAGE_CONFIG = {
     showDivider: false,
     searchGap: 12, // Расстояние от поиска в пикселях
     autoIcons: true,
+    perPage: 12, // 0 отключает автоматический перенос
+    groups: [
+      // { id: "work", title: "Работа", page: 1, align: "start" },
+    ],
     openInNewTab: false,
     appearance: {
       // Эти параметры можно задать для всех ярлыков или в отдельном appearance.
@@ -101,6 +105,7 @@ window.START_PAGE_CONFIG = {
       },
       // Для картинки добавьте image: "./images/icon.png".
       // showLabel: false оставляет только значок. openInNewTab работает для каждого ярлыка.
+      // group: "work" помещает ярлык в группу. page: 2 задаёт страницу вручную.
     ],
   },
 

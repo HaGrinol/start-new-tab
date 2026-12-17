@@ -111,6 +111,8 @@
   letter-spacing: -.015em;
 }
 
+.settings-help { margin: 0; color: var(--muted); font-size: .79rem; }
+
 .settings-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(6.6rem, 100%), 1fr));
