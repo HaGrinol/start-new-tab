@@ -268,6 +268,7 @@ function renderAppearance() {
     }),
   );
   browserTheme.append(exportActions);
+  if (typeof window.showDirectoryPicker === "function") addThemeFolderControls(browserTheme);
 
   const wallpapers = settingsGroup("Обои");
   const photos = settingNode("div", "", "settings-choices wallpaper-choices");
@@ -301,6 +302,45 @@ function renderAppearance() {
   });
   addField(wallpapers, "Тонирование обоев", wallpaper, "shade", {
     type: "range", min: 0, max: 90, change: () => paintAppearance(draftSettings),
+  });
+}
+
+function addThemeFolderControls(section) {
+  const status = settingNode("p", "Выбери папку с распакованной темой «Старт», чтобы записывать туда цвета при сохранении.", "settings-help");
+  status.setAttribute("role", "status");
+  const actions = settingNode("div", "", "settings-inline");
+  const choose = settingsButton("Привязать папку темы", async () => {
+    try {
+      const folder = await window.showDirectoryPicker({ id: "start-chrome-theme", mode: "readwrite" });
+      await updateThemeFolder(folder, readChromeThemePalette());
+      await themeFolderStorage("readwrite", folder);
+      showLinkedFolder(folder);
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        status.textContent = "Не удалось привязать папку. Выбери папку start-chrome-theme из распакованного архива и разреши запись.";
+      }
+    }
+  });
+  const unlink = settingsButton("Отвязать папку", async () => {
+    try {
+      await themeFolderStorage("readwrite", null);
+      showLinkedFolder(null);
+    } catch {
+      status.textContent = "Не удалось отвязать папку.";
+    }
+  });
+  unlink.hidden = true;
+  actions.append(choose, unlink);
+  section.append(status, actions);
+
+  function showLinkedFolder(folder) {
+    unlink.hidden = !folder;
+    status.textContent = folder
+      ? `Папка «${folder.name}» привязана. При сохранении цвета запишутся в неё. Чтобы применить их, перезагрузи тему в Chrome или выбери эту же папку через «Загрузить распакованное расширение».`
+      : "Выбери папку с распакованной темой «Старт», чтобы записывать туда цвета при сохранении.";
+  }
+  themeFolderStorage("readonly").then(showLinkedFolder).catch(() => {
+    status.textContent = "Chrome не дал доступ к списку связанных папок. ZIP по-прежнему можно скачать.";
   });
 }
 
@@ -708,8 +748,13 @@ byId("settings-launch").addEventListener("click", () => {
   renderSettings(true);
   settingsPanel.showModal();
 });
-byId("settings-close").addEventListener("click", () => settingsPanel.close());
+byId("settings-close").addEventListener("click", () => {
+  if (!byId("settings-form").inert) settingsPanel.close();
+});
 byId("settings-cancel").addEventListener("click", () => settingsPanel.close());
+settingsPanel.addEventListener("cancel", (event) => {
+  if (byId("settings-form").inert) event.preventDefault();
+});
 settingsPanel.addEventListener("close", () => {
   draftSettings = null;
   fileTasks.clear();
@@ -724,8 +769,10 @@ byId("settings-reset").addEventListener("click", () => {
   renderSettings(true);
   notifySettings("Исходные настройки восстановлены в предпросмотре. Нажмите «Сохранить», чтобы применить их.");
 });
-byId("settings-form").addEventListener("submit", (event) => {
+const settingsForm = byId("settings-form");
+settingsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (settingsForm.inert) return;
   if (fileTasks.size) {
     notifySettings("Дождитесь окончания обработки картинки.");
     return;
@@ -750,8 +797,40 @@ byId("settings-form").addEventListener("submit", (event) => {
         // The layout settings have already been saved.
       }
     }
+    if (typeof window.showDirectoryPicker === "function") {
+      settingsForm.inert = true;
+      let note = "";
+      try {
+        if (await syncLinkedThemeFolder(readChromeThemePalette)) {
+          note = "Цвета записаны в папку темы. Чтобы увидеть их в интерфейсе Chrome, перезагрузи тему.";
+        }
+      } catch {
+        note = "Настройки вкладки сохранены. Чтобы обновить файлы темы Chrome, заново привяжи папку в разделе «Оформление».";
+      } finally {
+        settingsForm.inert = false;
+      }
+      if (note) {
+        try {
+          sessionStorage.setItem("start-theme-sync-notice", note);
+        } catch {
+          // Session storage is optional for the save notification.
+        }
+      }
+    }
     location.reload();
   } catch {
     notifySettings("Не удалось сохранить настройки. Проверьте доступ к хранилищу или уменьшите размер картинок.");
   }
 });
+
+try {
+  const note = sessionStorage.getItem("start-theme-sync-notice");
+  if (note) {
+    const status = byId("theme-sync-status");
+    status.textContent = note;
+    status.hidden = false;
+    sessionStorage.removeItem("start-theme-sync-notice");
+  }
+} catch {
+  // Session storage is optional for the save notification.
+}

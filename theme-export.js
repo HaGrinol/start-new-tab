@@ -33,25 +33,63 @@ function readChromeThemePalette() {
   }
 }
 
+function themeLuminance(color) {
+  const weights = [0.2126, 0.7152, 0.0722];
+  return color.reduce((sum, component, index) => {
+    const channel = component / 255;
+    const linear = channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return sum + weights[index] * linear;
+  }, 0);
+}
+
+function themeContrast(first, second) {
+  const light = themeLuminance(first) + 0.05;
+  const dark = themeLuminance(second) + 0.05;
+  return Math.max(light, dark) / Math.min(light, dark);
+}
+
+function readableThemeColor(background, ...preferred) {
+  const white = [255, 255, 255];
+  const black = [0, 0, 0];
+  return preferred.find((color) => themeContrast(background, color) >= 4.5)
+    ?? (themeContrast(background, white) > themeContrast(background, black) ? white : black);
+}
+
+function separatedThemeColor(base, adjacent, preferred, ratio) {
+  if (themeContrast(base, adjacent) >= ratio) return base;
+  const target = themeContrast(preferred, adjacent) >= ratio
+    ? preferred : readableThemeColor(adjacent);
+  for (let step = 1; step <= 20; step += 1) {
+    const candidate = base.map((value, index) => Math.round(value + (target[index] - value) * step / 20));
+    if (themeContrast(candidate, adjacent) >= ratio) return candidate;
+  }
+  return target;
+}
+
+const CHROME_THEME_NAME = "Старт — тема Chrome";
+
 function chromeThemeManifest({ background, surface, text, muted, accent }) {
+  const inactiveTab = separatedThemeColor(background, background, muted, 1.3);
+  const toolbar = separatedThemeColor(surface, inactiveTab, accent, 2.65);
+  const toolbarText = readableThemeColor(toolbar, text);
   return {
     manifest_version: 3,
-    name: "Старт — тема Chrome",
+    name: CHROME_THEME_NAME,
     version: "1.0.0",
     description: "Палитра новой вкладки «Старт».",
     theme: {
       colors: {
         frame: background,
         frame_inactive: background,
-        background_tab: background,
-        background_tab_inactive: background,
-        tab_text: accent,
-        tab_background_text: muted,
-        tab_background_text_inactive: muted,
-        toolbar: surface,
-        toolbar_text: text,
-        toolbar_button_icon: accent,
-        bookmark_text: text,
+        background_tab: inactiveTab,
+        background_tab_inactive: inactiveTab,
+        tab_text: readableThemeColor(toolbar, accent, text),
+        tab_background_text: readableThemeColor(inactiveTab, muted, text),
+        tab_background_text_inactive: readableThemeColor(inactiveTab, muted, text),
+        toolbar,
+        toolbar_text: toolbarText,
+        toolbar_button_icon: readableThemeColor(toolbar, accent, text),
+        bookmark_text: toolbarText,
         omnibox_background: background,
         omnibox_text: text,
         ntp_background: background,
@@ -150,4 +188,60 @@ function downloadChromeTheme() {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(address), 30_000);
   }
+}
+
+function themeFolderStorage(mode, handle) {
+  return new Promise((resolve, reject) => {
+    const connection = indexedDB.open("start-chrome-theme", 1);
+    connection.onupgradeneeded = () => connection.result.createObjectStore("folders");
+    connection.onerror = () => reject(connection.error);
+    connection.onsuccess = () => {
+      const database = connection.result;
+      const transaction = database.transaction("folders", mode);
+      const folders = transaction.objectStore("folders");
+      let request;
+      if (mode === "readonly") request = folders.get("chrome-theme");
+      else if (handle) request = folders.put(handle, "chrome-theme");
+      else request = folders.delete("chrome-theme");
+      transaction.oncomplete = () => {
+        database.close();
+        resolve(request.result);
+      };
+      transaction.onabort = () => {
+        database.close();
+        reject(transaction.error);
+      };
+    };
+  });
+}
+
+async function updateThemeFolder(folder, palette) {
+  const handle = await folder.getFileHandle("manifest.json");
+  const file = await handle.getFile();
+  const contents = JSON.parse(await file.text());
+  if (contents?.name !== CHROME_THEME_NAME || contents.manifest_version !== 3 || !contents.theme?.colors
+      || contents.chrome_url_overrides || contents.permissions || contents.background) {
+    throw new Error("This folder does not contain a Start browser theme");
+  }
+  const colors = { ...contents.theme.colors, ...chromeThemeManifest(palette).theme.colors };
+  if (JSON.stringify(colors) === JSON.stringify(contents.theme.colors)) return false;
+  contents.theme.colors = colors;
+  const stream = await handle.createWritable();
+  try {
+    await stream.write(JSON.stringify(contents, null, 2) + "\n");
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => {});
+    throw error;
+  }
+  return true;
+}
+
+async function syncLinkedThemeFolder(readPalette) {
+  const folder = await themeFolderStorage("readonly");
+  if (!folder) return false;
+  if (await folder.queryPermission({ mode: "readwrite" }) !== "granted") {
+    throw new Error("Theme folder access has expired");
+  }
+  return updateThemeFolder(folder, readPalette());
 }
