@@ -246,6 +246,29 @@ function renderAppearance() {
     content.append(settingsButton("Сбросить цвета этой палитры", () => resetPalette([mode])));
   }
 
+  const browserTheme = settingsGroup("Тема браузера");
+  browserTheme.append(settingNode("p",
+    "Экспорт использует цвета из текущего предпросмотра, включая несохранённые изменения.", "settings-help"));
+  const exportActions = settingNode("div", "", "settings-inline");
+  exportActions.append(
+    settingsButton("Экспортировать тему Chrome", () => {
+      try {
+        downloadChromeTheme();
+        notifySettings("Тема подготовлена. Распакуй ZIP и загрузи папку start-chrome-theme в Chrome.");
+      } catch {
+        notifySettings("Не удалось подготовить ZIP с темой.");
+      }
+    }),
+    settingsButton("Открыть страницу расширений", async () => {
+      try {
+        await chrome.tabs.create({ url: "chrome://extensions/" });
+      } catch {
+        notifySettings("Открой chrome://extensions вручную через адресную строку.");
+      }
+    }),
+  );
+  browserTheme.append(exportActions);
+
   const wallpapers = settingsGroup("Обои");
   const photos = settingNode("div", "", "settings-choices wallpaper-choices");
   wallpapers.append(photos);
