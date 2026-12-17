@@ -242,6 +242,8 @@ button, select { cursor: pointer; }
   flex-wrap: wrap;
 }
 
+.shortcut-row + .shortcut-row { margin-block-start: .7rem; }
+
 [data-group][data-align="start"] { --group-align: start; }
 [data-group][data-align="center"] { --group-align: center; }
 [data-group][data-align="end"] { --group-align: end; }

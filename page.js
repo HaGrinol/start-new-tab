@@ -259,6 +259,25 @@ function arrangeShortcutPages(items, groups, limit) {
   return new Map([...pages].sort(([first], [second]) => first - second));
 }
 
+function parseShortcutRowPattern(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return [];
+  const counts = text.split(",").map((part) => /^\d+$/.test(part.trim()) ? shortcutPageNumber(part) : 0);
+  return counts.every(Boolean) ? counts : null;
+}
+
+function arrangeShortcutRows(items, settings) {
+  const pattern = parseShortcutRowPattern(settings.rowPattern) ?? [];
+  const limit = shortcutPageNumber(settings.perRow);
+  const rows = [];
+  for (let offset = 0; offset < items.length;) {
+    const count = pattern[rows.length] || limit || items.length - offset;
+    rows.push(items.slice(offset, offset + count));
+    offset += count;
+  }
+  return rows;
+}
+
 function renderShortcuts(settings = {}) {
   if (settings.enabled === false) return;
   const list = byId("shortcut-list");
@@ -292,8 +311,6 @@ function renderShortcuts(settings = {}) {
       if (!members.has(id)) continue;
       const group = groups.get(id);
       const container = document.createElement(group ? "section" : "div");
-      const row = document.createElement("div");
-      row.className = "shortcut-row";
       if (group) {
         container.dataset.group = id;
         if (group.title) {
@@ -304,8 +321,12 @@ function renderShortcuts(settings = {}) {
         }
         container.dataset.align = group.align || "stretch";
       }
-      row.append(...members.get(id));
-      container.append(row);
+      for (const shortcuts of arrangeShortcutRows(members.get(id), settings)) {
+        const row = document.createElement("div");
+        row.className = "shortcut-row";
+        row.append(...shortcuts);
+        container.append(row);
+      }
       list.append(container);
     }
     byId("shortcut-page-status").textContent = `Страница ${number}`;

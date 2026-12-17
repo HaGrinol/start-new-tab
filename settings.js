@@ -458,6 +458,13 @@ function renderShortcutSettings() {
     change: (value) => { if (value === "") shortcuts.searchGap = 12; },
   });
   addField(section, "Автоматические иконки сайтов", shortcuts, "autoIcons", { type: "checkbox", fallback: true });
+  addField(section, "Ярлыков в строке (0 — по ширине окна)", shortcuts, "perRow", {
+    type: "number", min: 0, max: 999, fallback: 0,
+  });
+  addField(section, "Количество в отдельных строках", shortcuts, "rowPattern", {
+    placeholder: "Например, 2, 3",
+  });
+  section.append(settingNode("p", "2, 3 — два ярлыка в первой строке и три во второй. Для остальных строк действует общий лимит. Правило применяется отдельно внутри каждой группы.", "settings-help"));
   const pageSettingsFields = settingNode("div", "", "settings-item-fields");
   pageSettingsFields.hidden = shortcuts.paginate !== true;
   addField(section, "Разбивать ярлыки на страницы", shortcuts, "paginate", {
@@ -637,6 +644,9 @@ function renderSettings(resetScroll = false) {
 }
 
 function validateSettings(settings) {
+  if (!parseShortcutRowPattern(settings.shortcuts.rowPattern)) {
+    return ["shortcuts", "Укажи целые числа от 1 до 999 через запятую, например 2, 3."];
+  }
   if (settings.wallpaper.id === "custom" && !imageUrl(settings.wallpaper.image)) {
     return ["appearance", "Укажите адрес или выберите файл для своих обоев."];
   }
