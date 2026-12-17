@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Новая вкладка</title>
+  <link rel="stylesheet" href="page.css">
+  <script defer src="config.js"></script>
+  <script defer src="page.js"></script>
+</head>
+<body>
+  <main class="dashboard" id="dashboard">
+    <header class="brand" id="brand" hidden>
+      <span class="brand-mark" id="brand-mark" aria-hidden="true"></span>
+      <img class="brand-image" id="brand-image" alt="" hidden>
+      <h1 class="brand-name" id="brand-name"></h1>
+    </header>
+
+    <section class="search" id="search" aria-label="Поиск" hidden>
+      <form class="search-form" id="search-form" role="search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input id="query" type="search" aria-label="Поисковый запрос" autocomplete="off">
+        <button type="submit" class="search-submit" id="search-submit">Найти</button>
+      </form>
+      <div class="search-providers" id="search-providers" hidden></div>
+      <p class="search-status" id="search-status" role="status" hidden></p>
+    </section>
+
+    <section class="shortcuts" id="shortcuts" aria-labelledby="shortcuts-title" hidden>
+      <h2 class="section-title" id="shortcuts-title">Ярлыки</h2>
+      <div class="shortcut-list" id="shortcut-list"></div>
+    </section>
+
+    <section class="widgets" id="widgets" aria-label="Встроенные блоки" hidden></section>
+    <p class="config-status" id="config-status" role="alert" hidden></p>
+  </main>
+</body>
+</html>

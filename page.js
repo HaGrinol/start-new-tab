@@ -1,0 +1,374 @@
+"use strict";
+
+const byId = (id) => document.getElementById(id);
+const root = document.documentElement;
+const httpProtocols = ["https:", "http:"];
+
+function parseUrl(value, protocols, base) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value, base);
+    return protocols.includes(url.protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function imageUrl(value) {
+  if (typeof value === "string" && /^data:image\/[a-z\d.+-]+[;,]/i.test(value)) return value;
+  return parseUrl(value, [...httpProtocols, "chrome-extension:"], location.href)?.href;
+}
+
+function applyVariables(element, values, prefix = "") {
+  for (const [name, value] of Object.entries(values ?? {})) {
+    if (/^[a-z][a-z\d-]*$/.test(name) && typeof value === "string" && value.trim()) {
+      element.style.setProperty(`--${prefix}${name}`, value);
+    }
+  }
+}
+
+function showImage(image, url, fallback) {
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    if (fallback) fallback.hidden = false;
+  }, { once: true });
+  image.src = url;
+  image.hidden = false;
+  if (fallback) fallback.hidden = true;
+}
+
+function renderBrand(logo = {}) {
+  if (logo.enabled === false) return;
+  const brand = byId("brand");
+  const name = byId("brand-name");
+  const mark = byId("brand-mark");
+  const image = byId("brand-image");
+  const source = imageUrl(logo.image);
+
+  name.textContent = logo.text ?? "Старт";
+  name.hidden = logo.showText === false || !name.textContent;
+  mark.hidden = logo.showMark === false;
+  if (source) {
+    image.alt = name.hidden ? name.textContent || "Логотип" : "";
+    showImage(image, source, logo.showMark === false ? null : mark);
+    image.addEventListener("error", () => {
+      if (mark.hidden && name.textContent) name.hidden = false;
+      brand.hidden = mark.hidden && name.hidden;
+    });
+  }
+  applyVariables(brand, logo.appearance, "brand-");
+  brand.hidden = name.hidden && mark.hidden && image.hidden;
+}
+
+function getEngines(entries = []) {
+  const engines = new Map();
+  if (!Array.isArray(entries)) return engines;
+  for (const item of entries) {
+    if (typeof item?.id !== "string" || !item.id.trim() || typeof item.label !== "string"
+        || !item.label.trim() || engines.has(item.id)) continue;
+    const isBrowser = item.type === "browser";
+    const supported = isBrowser ? typeof globalThis.chrome?.search?.query === "function"
+      : typeof item.url === "string" && item.url.includes("{query}")
+        && parseUrl(item.url.replaceAll("{query}", "test"), httpProtocols);
+    if (supported) engines.set(item.id, item);
+  }
+  return engines;
+}
+
+function renderProviderPicker(container, style, engines, label, activeId, selectEngine) {
+  if (style === "hidden" || engines.size < 2) return;
+
+  if (style === "select") {
+    const caption = document.createElement("label");
+    const select = document.createElement("select");
+    select.className = "provider-select";
+    for (const engine of engines.values()) {
+      select.add(new Option(engine.label, engine.id));
+    }
+    select.value = activeId;
+    select.addEventListener("change", () => selectEngine(select.value));
+    caption.append(label, select);
+    container.append(caption);
+  } else {
+    const group = document.createElement("fieldset");
+    group.className = "provider-group";
+    const legend = document.createElement("legend");
+    legend.textContent = label;
+    const options = document.createElement("div");
+    options.className = "provider-options";
+    for (const engine of engines.values()) {
+      const option = document.createElement("label");
+      const radio = document.createElement("input");
+      const pill = document.createElement("span");
+      radio.type = "radio";
+      radio.name = "provider";
+      radio.value = engine.id;
+      radio.checked = engine.id === activeId;
+      radio.addEventListener("change", () => selectEngine(radio.value));
+      pill.textContent = engine.label;
+      option.append(radio, pill);
+      options.append(option);
+    }
+    group.append(legend, options);
+    container.append(group);
+  }
+  container.hidden = false;
+}
+
+function makeSearchUrl(template, query) {
+  // Encode the whole query so its characters cannot change the URL structure.
+  const encoded = encodeURIComponent(query.toWellFormed());
+  return parseUrl(template.replaceAll("{query}", encoded), httpProtocols);
+}
+
+async function submitSearch(engine, query, newTab) {
+  if (engine.type === "browser") {
+    await chrome.search.query({ text: query, disposition: newTab ? "NEW_TAB" : "CURRENT_TAB" });
+    return;
+  }
+
+  const address = makeSearchUrl(engine.url, query);
+  if (!address) throw new Error("Invalid search address");
+  if (newTab) {
+    await chrome.tabs.create({ url: address.href });
+  } else {
+    location.assign(address.href);
+  }
+}
+
+function renderSearch(settings = {}) {
+  if (settings.enabled === false) return;
+  const engines = getEngines(settings.engines);
+  const section = byId("search");
+  const status = byId("search-status");
+  if (!engines.size) return;
+  const defaultId = engines.has(settings.defaultEngine) ? settings.defaultEngine : engines.keys().next().value;
+  const memoryKey = `start-search-provider:${defaultId}`;
+  const remember = settings.rememberSelection !== false && settings.quickSwitch !== "hidden";
+  let activeId = defaultId;
+
+  if (remember) {
+    try {
+      const saved = localStorage.getItem(memoryKey);
+      if (engines.has(saved)) activeId = saved;
+    } catch {
+      // The switch still works for the open page.
+    }
+  }
+
+  renderProviderPicker(byId("search-providers"), settings.quickSwitch, engines,
+    settings.switchLabel ?? "Поисковик", activeId, (id) => {
+      activeId = id;
+      if (remember) {
+        try {
+          localStorage.setItem(memoryKey, id);
+        } catch {
+          // The switch still works for the open page.
+        }
+      }
+    });
+
+  const input = byId("query");
+  const button = byId("search-submit");
+  input.placeholder = settings.placeholder ?? "Что хотите найти?";
+  button.textContent = settings.buttonLabel || "Найти";
+  applyVariables(section, settings.appearance, "search-");
+  byId("search-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const query = input.value.trim();
+    if (!query) {
+      input.focus();
+      return;
+    }
+
+    status.hidden = true;
+    try {
+      await submitSearch(engines.get(activeId), query, settings.openInNewTab === true);
+    } catch {
+      status.textContent = "Не удалось открыть результаты. Проверьте адрес поисковика в config.js.";
+      status.hidden = false;
+    }
+  });
+
+  if (settings.focusKey) {
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== settings.focusKey || event.defaultPrevented || event.isComposing
+          || event.ctrlKey || event.metaKey || event.altKey
+          || event.target.isContentEditable || event.target.closest?.("input, textarea, select")) return;
+      event.preventDefault();
+      input.focus();
+    });
+  }
+  section.hidden = false;
+}
+
+function makeShortcut(item, address, defaults) {
+  const link = document.createElement("a");
+  link.className = "shortcut";
+  link.dataset.id = item.id ?? "";
+  link.href = address.href;
+  if (item.openInNewTab ?? defaults.openInNewTab) {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+
+  const appearance = { ...defaults.appearance, ...item.appearance };
+  applyVariables(link, appearance, "shortcut-");
+  if (appearance.width) link.dataset.fixedWidth = "";
+
+  const icon = document.createElement("span");
+  const letter = document.createElement("span");
+  icon.className = "shortcut-icon";
+  icon.setAttribute("aria-hidden", "true");
+  letter.textContent = item.icon ?? Array.from(item.label)[0].toLocaleUpperCase();
+  icon.append(letter);
+  const source = imageUrl(item.image);
+  if (source) {
+    const image = document.createElement("img");
+    image.alt = "";
+    icon.append(image);
+    showImage(image, source, letter);
+  }
+
+  const label = document.createElement("span");
+  label.className = "shortcut-label";
+  label.textContent = item.label;
+  if (item.showLabel === false) {
+    label.classList.add("sr-only");
+    link.classList.add("shortcut-icon-only");
+    link.title = item.label;
+  }
+  link.append(icon, label);
+  return link;
+}
+
+function renderShortcuts(settings = {}) {
+  if (settings.enabled === false) return;
+  const list = byId("shortcut-list");
+  const items = Array.isArray(settings.items) ? settings.items : [];
+  for (const item of items) {
+    const address = parseUrl(item?.url, [...httpProtocols, "mailto:"]);
+    if (address && typeof item.label === "string" && item.label.trim()) {
+      list.append(makeShortcut(item, address, settings));
+    }
+  }
+  const title = byId("shortcuts-title");
+  title.textContent = settings.title ?? "Ярлыки";
+  title.classList.toggle("sr-only", !title.textContent);
+  if (!title.textContent) title.textContent = "Ярлыки";
+  byId("shortcuts").hidden = !list.childElementCount;
+}
+
+function widgetDocument(html, css) {
+  const content = new DOMParser().parseFromString(html, "text/html");
+  const base = document.createElement("base");
+  base.target = "_blank";
+  const defaultStyle = document.createElement("style");
+  defaultStyle.textContent = `
+    :root { color-scheme: light dark; }
+    body { margin: 0; padding: 1rem; color: CanvasText; font: .9rem/1.5 system-ui, sans-serif; }
+    img { max-width: 100%; height: auto; }
+  `;
+  const widgetStyle = document.createElement("style");
+  widgetStyle.textContent = css.replace(/<\/style/gi, "<\\/style");
+  content.head.prepend(base, defaultStyle);
+  content.head.append(widgetStyle);
+  return `<!doctype html>${content.documentElement.outerHTML}`;
+}
+
+function makeWidget(item, columns) {
+  const address = parseUrl(item.url, httpProtocols);
+  const isHtml = typeof item.html === "string";
+  if (!isHtml && !address) return null;
+  const card = document.createElement("article");
+  const title = document.createElement("h2");
+  const frame = document.createElement("iframe");
+  card.className = "widget";
+  card.dataset.id = item.id ?? "";
+  card.style.setProperty("--widget-span", Math.max(1, Math.min(columns, Math.trunc(item.span) || 1)));
+  if (item.height) card.style.setProperty("--widget-height", item.height);
+
+  title.textContent = item.title ?? (isHtml ? "HTML-блок" : address.hostname);
+  title.hidden = !title.textContent;
+  frame.title = title.textContent || (isHtml ? "HTML-блок" : address.hostname);
+  frame.loading = "lazy";
+  frame.referrerPolicy = "no-referrer";
+  const sandbox = ["allow-forms", "allow-popups", "allow-popups-to-escape-sandbox"];
+  if (!isHtml) {
+    sandbox.push("allow-scripts");
+    if (item.allowSameOrigin === true) sandbox.push("allow-same-origin");
+  }
+  frame.setAttribute("sandbox", sandbox.join(" "));
+
+  card.append(title);
+  if (isHtml) {
+    frame.srcdoc = widgetDocument(item.html, typeof item.css === "string" ? item.css : "");
+  } else {
+    frame.src = address.href;
+    const externalLink = document.createElement("a");
+    externalLink.className = "widget-link";
+    externalLink.href = address.href;
+    externalLink.target = "_blank";
+    externalLink.rel = "noopener noreferrer";
+    externalLink.textContent = "Открыть сайт ↗";
+    card.append(externalLink);
+  }
+  card.append(frame);
+  return card;
+}
+
+function renderWidgets(settings = {}) {
+  if (settings.enabled === false) return;
+  const section = byId("widgets");
+  const columns = Math.max(1, Math.min(6, Math.trunc(settings.columns) || 2));
+  section.style.setProperty("--widget-columns", columns);
+  const items = Array.isArray(settings.items) ? settings.items : [];
+  for (const item of items) {
+    if (!item || item.enabled === false) continue;
+    const widget = makeWidget(item, columns);
+    if (widget) section.append(widget);
+  }
+  section.hidden = !section.childElementCount;
+}
+
+function initialize(config) {
+  if (!config || typeof config !== "object") throw new Error("Missing config");
+  document.title = config.pageTitle || "Новая вкладка";
+  const theme = config.theme ?? {};
+  root.dataset.theme = ["light", "dark"].includes(theme.mode) ? theme.mode : "auto";
+  applyVariables(root, theme.light, "light-");
+  applyVariables(root, theme.dark, "dark-");
+  const layout = config.layout ?? {};
+  applyVariables(root, {
+    "max-width": layout.maxWidth,
+    "top-space": layout.topSpace,
+    gap: layout.gap,
+    background: layout.background,
+    font: layout.font,
+  }, "layout-");
+
+  if (typeof config.customCSS === "string" && config.customCSS.trim()) {
+    const style = document.createElement("style");
+    style.textContent = config.customCSS;
+    document.head.append(style);
+  }
+
+  renderBrand(config.logo ?? undefined);
+  renderSearch(config.search ?? undefined);
+  renderShortcuts(config.shortcuts ?? undefined);
+  renderWidgets(config.widgets ?? undefined);
+
+  const sections = ["brand", "search", "shortcuts", "widgets"];
+  const customOrder = Array.isArray(layout.order) ? layout.order : [];
+  const ordered = [...new Set([...customOrder, ...sections])].filter((id) => sections.includes(id));
+  byId("dashboard").prepend(...ordered.map(byId));
+}
+
+try {
+  initialize(window.START_PAGE_CONFIG);
+} catch (error) {
+  console.error(error);
+  const status = byId("config-status");
+  status.textContent = "Не удалось загрузить настройки. Проверьте синтаксис и значения в config.js.";
+  status.hidden = false;
+}
