@@ -1,18 +1,21 @@
 {
   "manifest_version": 3,
   "name": "Старт — лаймовый неон",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Почти чёрная тема Chromium с лаймовым акцентом и контрастными вкладками.",
   "theme": {
+    "images": {
+      "theme_toolbar": "images/toolbar.png"
+    },
     "colors": {
       "frame": [7, 8, 9],
       "frame_inactive": [12, 14, 13],
-      "background_tab": [32, 37, 33],
-      "background_tab_inactive": [32, 37, 33],
+      "background_tab": [19, 21, 19],
+      "background_tab_inactive": [19, 21, 19],
       "tab_text": [202, 255, 86],
       "tab_background_text": [188, 195, 183],
       "tab_background_text_inactive": [166, 173, 160],
-      "toolbar": [63, 76, 43],
+      "toolbar": [35, 38, 35],
       "toolbar_text": [240, 243, 236],
       "toolbar_button_icon": [202, 255, 86],
       "bookmark_text": [240, 243, 236],
