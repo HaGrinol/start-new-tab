@@ -75,6 +75,7 @@ window.START_PAGE_CONFIG = {
     showDivider: false,
     searchGap: 12, // Расстояние от поиска в пикселях
     autoIcons: true,
+    paginate: false, // Без страниц ярлыки переносятся по ширине в следующие строки
     perPage: 12, // 0 отключает автоматический перенос
     groups: [
       // { id: "work", title: "Работа", page: 1, align: "start" },

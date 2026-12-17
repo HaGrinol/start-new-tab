@@ -458,10 +458,17 @@ function renderShortcutSettings() {
     change: (value) => { if (value === "") shortcuts.searchGap = 12; },
   });
   addField(section, "Автоматические иконки сайтов", shortcuts, "autoIcons", { type: "checkbox", fallback: true });
-  addField(section, "Ярлыков на странице", shortcuts, "perPage", {
+  const pageSettingsFields = settingNode("div", "", "settings-item-fields");
+  pageSettingsFields.hidden = shortcuts.paginate !== true;
+  addField(section, "Разбивать ярлыки на страницы", shortcuts, "paginate", {
+    type: "checkbox",
+    change: (enabled) => { pageSettingsFields.hidden = !enabled; },
+  });
+  addField(pageSettingsFields, "Ярлыков на странице", shortcuts, "perPage", {
     type: "number", min: 0, max: 999, fallback: 12,
   });
-  section.append(settingNode("p", "0 — перенос только вручную. Ярлыки с заданной страницей остаются на ней, даже если лимит превышен.", "settings-help"));
+  pageSettingsFields.append(settingNode("p", "0 — перенос только вручную. Ярлыки с заданной страницей остаются на ней, даже если лимит превышен.", "settings-help"));
+  section.append(pageSettingsFields);
   addField(section, "Открывать в новой вкладке", shortcuts, "openInNewTab", { type: "checkbox" });
   styleFields(section, shortcuts.appearance ??= {}, SHORTCUT_STYLES);
   const groups = shortcuts.groups ??= [];
@@ -482,7 +489,7 @@ function renderShortcutSettings() {
           }
         },
       });
-      addField(parent, "Страница группы (0 — автоматически)", group, "page", { type: "number", min: 0, max: 999, fallback: 0 });
+      addField(parent, "Страница группы при включённом делении (0 — автоматически)", group, "page", { type: "number", min: 0, max: 999, fallback: 0 });
       addField(parent, "Положение на странице", group, "align", {
         choices: [["stretch", "На всю ширину"], ["start", "Слева"], ["center", "По центру"], ["end", "Справа"]],
         fallback: "stretch",
@@ -504,7 +511,7 @@ function renderShortcutSettings() {
         change: (value) => { item.group = value; },
       });
       groupPicker.dataset.shortcutGroup = "";
-      addField(parent, "Страница ярлыка (0 — автоматически или из группы)", item, "page", {
+      addField(parent, "Страница ярлыка при включённом делении (0 — автоматически или из группы)", item, "page", {
         type: "number", min: 0, max: 999, fallback: 0,
       });
       addField(parent, "Буквы или эмодзи для значка", item, "icon");

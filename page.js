@@ -272,7 +272,9 @@ function renderShortcuts(settings = {}) {
   }
   const groups = new Map((settings.groups ?? []).map((group) => [group.id, group]));
   const limit = Number(settings.perPage ?? 12);
-  const pages = arrangeShortcutPages(entries, groups, Number.isInteger(limit) && limit > 0 ? limit : 0);
+  const pages = settings.paginate === true
+    ? arrangeShortcutPages(entries, groups, Number.isInteger(limit) && limit > 0 ? limit : 0)
+    : new Map(entries.length ? [[1, entries]] : []);
   const pageNumbers = [...pages.keys()];
   const previous = byId("shortcut-previous");
   const next = byId("shortcut-next");
