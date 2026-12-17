@@ -71,6 +71,9 @@ window.START_PAGE_CONFIG = {
   shortcuts: {
     enabled: true,
     title: "Ярлыки",
+    showDivider: false,
+    searchGap: 12, // Расстояние от поиска в пикселях
+    autoIcons: true,
     openInNewTab: false,
     appearance: {
       // Эти параметры можно задать для всех ярлыков или в отдельном appearance.

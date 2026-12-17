@@ -391,6 +391,12 @@ function renderShortcutSettings() {
   const section = settingsGroup("Все ярлыки");
   addField(section, "Показывать ярлыки", shortcuts, "enabled", { type: "checkbox", fallback: true });
   addField(section, "Заголовок блока", shortcuts, "title");
+  addField(section, "Разделитель над ярлыками", shortcuts, "showDivider", { type: "checkbox" });
+  addField(section, "Отступ под поиском, в пикселях", shortcuts, "searchGap", {
+    type: "number", min: 0, max: 160, fallback: 12,
+    change: (value) => { if (value === "") shortcuts.searchGap = 12; },
+  });
+  addField(section, "Автоматические иконки сайтов", shortcuts, "autoIcons", { type: "checkbox", fallback: true });
   addField(section, "Открывать в новой вкладке", shortcuts, "openInNewTab", { type: "checkbox" });
   styleFields(section, shortcuts.appearance ??= {}, SHORTCUT_STYLES);
   const list = settingsGroup("Мои ярлыки");
@@ -413,6 +419,14 @@ function renderShortcutSettings() {
         },
       });
       imageField(parent, "Картинка значка", item, "image", 256);
+      const icon = { mode: item.autoIcon === undefined ? "inherit" : String(item.autoIcon) };
+      addField(parent, "Иконка сайта", icon, "mode", {
+        choices: [["inherit", "Как для всех ярлыков"], ["true", "Подгружать"], ["false", "Использовать буквы или эмодзи"]],
+        change: (value) => {
+          if (value === "inherit") delete item.autoIcon;
+          else item.autoIcon = value === "true";
+        },
+      });
       styleFields(parent, item.appearance ??= {}, SHORTCUT_STYLES);
     },
   });

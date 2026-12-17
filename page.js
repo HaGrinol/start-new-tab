@@ -27,8 +27,12 @@ function applyVariables(element, values, prefix = "") {
   }
 }
 
-function showImage(image, url, fallback) {
+function showImage(image, url, fallback, alternate) {
   image.addEventListener("error", () => {
+    if (alternate) {
+      showImage(image, alternate, fallback);
+      return;
+    }
     image.hidden = true;
     if (fallback) fallback.hidden = false;
   }, { once: true });
@@ -191,14 +195,25 @@ function makeShortcut(item, address, defaults) {
   const letter = document.createElement("span");
   icon.className = "shortcut-icon";
   icon.setAttribute("aria-hidden", "true");
-  letter.textContent = item.icon ?? Array.from(item.label)[0].toLocaleUpperCase();
+  letter.textContent = item.icon || Array.from(item.label.trim())[0].toLocaleUpperCase();
   icon.append(letter);
   const source = imageUrl(item.image);
-  if (source) {
+  const automatic = (item.autoIcon ?? defaults.autoIcons ?? true) && httpProtocols.includes(address.protocol);
+  const siteIcon = automatic ? new URL("/favicon.ico", address).href : "";
+  const browserIcon = automatic && globalThis.chrome?.runtime?.getURL
+    ? new URL(chrome.runtime.getURL("_favicon/")) : null;
+  if (browserIcon) {
+    browserIcon.searchParams.set("pageUrl", address.origin + address.pathname);
+    browserIcon.searchParams.set("size", "32");
+  }
+  if (source || siteIcon) {
     const image = document.createElement("img");
     image.alt = "";
+    image.loading = "lazy";
+    image.referrerPolicy = "no-referrer";
+    if (!source) image.className = "site-icon";
     icon.append(image);
-    showImage(image, source, letter);
+    showImage(image, source || siteIcon, letter, source ? "" : browserIcon?.href);
   }
 
   const label = document.createElement("span");
@@ -227,7 +242,11 @@ function renderShortcuts(settings = {}) {
   title.textContent = settings.title ?? "Ярлыки";
   title.classList.toggle("sr-only", !title.textContent);
   if (!title.textContent) title.textContent = "Ярлыки";
-  byId("shortcuts").hidden = !list.childElementCount;
+  const section = byId("shortcuts");
+  section.hidden = !list.childElementCount;
+  section.toggleAttribute("data-divider", settings.showDivider === true);
+  const gap = Number(settings.searchGap ?? 12);
+  section.style.setProperty("--search-shortcuts-gap", `${Number.isFinite(gap) ? Math.min(160, Math.max(0, gap)) : 12}px`);
 }
 
 function widgetDocument(html, css) {
@@ -351,6 +370,9 @@ function initialize(config) {
   const customOrder = Array.isArray(layout.order) ? layout.order : [];
   const ordered = [...new Set([...customOrder, ...sections])].filter((id) => sections.includes(id));
   byId("dashboard").prepend(...ordered.map(byId));
+  const visible = ordered.filter((id) => !byId(id).hidden);
+  const position = visible.indexOf("shortcuts");
+  byId("shortcuts").toggleAttribute("data-after-search", position > 0 && visible[position - 1] === "search");
 }
 
 const pageDefaults = window.START_PAGE_CONFIG;

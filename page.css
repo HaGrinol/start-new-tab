@@ -69,10 +69,17 @@ button, select { cursor: pointer; }
 
 .dashboard {
   display: grid;
-  gap: var(--layout-gap, 2.5rem);
   inline-size: min(calc(100% - 3rem), var(--layout-max-width, 55rem));
   margin-inline: auto;
   padding-block: max(5.8rem, var(--layout-top-space, clamp(3rem, 11vh, 7rem))) 3.5rem;
+}
+
+.dashboard > :not([hidden]) ~ :not([hidden]) {
+  margin-block-start: var(--layout-gap, 2.5rem);
+}
+
+.dashboard > .shortcuts[data-after-search] {
+  margin-block-start: var(--search-shortcuts-gap, 12px);
 }
 
 .brand {
@@ -213,7 +220,7 @@ button, select { cursor: pointer; }
   font-size: .875rem;
 }
 
-.shortcuts {
+.shortcuts[data-divider] {
   border-block-start: 1px solid var(--border);
   padding-block-start: 1.15rem;
 }
@@ -279,6 +286,8 @@ button, select { cursor: pointer; }
   min-block-size: 0;
   object-fit: var(--shortcut-icon-fit, contain);
 }
+
+.shortcut-icon .site-icon { inline-size: 70%; block-size: 70%; }
 
 .shortcut-label {
   font-size: var(--shortcut-font-size, .85rem);
