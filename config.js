@@ -1,6 +1,7 @@
 // Исходные настройки в UTF-8. Сохранённые в интерфейсе настройки имеют приоритет.
 window.START_PAGE_CONFIG = {
   pageTitle: "Новая вкладка",
+  personalThemes: [],
 
   theme: {
     preset: "neon", // neon, violet, arctic, paper или chrome

@@ -115,6 +115,7 @@ function makeColorPicker(input, readValue) {
   const inputs = settingNode("div", "", "setting-color-inputs");
   field.before(inputs);
   inputs.append(field, picker);
+  return inputs;
 }
 
 async function optimizeImage(file, maxSide) {
@@ -212,7 +213,16 @@ function renderAppearance() {
     choices: [["preset", "Как в выбранной теме"], ["auto", "Автоматически"], ["dark", "Тёмный"], ["light", "Светлый"]],
     change: () => paintAppearance(draftSettings),
   });
-  const { content: palettes } = settingsDetails(themes, "Свои цвета");
+  renderPersonalThemes(theme);
+  const paletteGroup = settingsGroup("Свои цвета");
+  const resetPalette = (modes) => {
+    for (const mode of modes) theme[mode] = {};
+    paintAppearance(draftSettings);
+    renderSettings();
+    notifySettings("Цвета выбранной темы восстановлены в предпросмотре. Нажми «Сохранить», чтобы применить сброс.");
+  };
+  paletteGroup.append(settingsButton("Сбросить все свои цвета", () => resetPalette(["dark", "light"])));
+  const palettes = paletteGroup;
   for (const [mode, title] of [["dark", "Тёмная палитра"], ["light", "Светлая палитра"]]) {
     const { content } = settingsDetails(palettes, title);
     const grid = settingNode("div", "", "settings-grid");
@@ -224,8 +234,16 @@ function renderAppearance() {
         placeholder: defaultColor || "Из темы",
         change: () => paintAppearance(draftSettings),
       });
-      makeColorPicker(input, () => model[key] || defaultColor);
+      const controls = makeColorPicker(input, () => model[key] || defaultColor);
+      const reset = settingsButton("↺", () => {
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+      }, "settings-button setting-color-reset");
+      reset.title = `Сбросить цвет «${label}»`;
+      reset.setAttribute("aria-label", reset.title);
+      controls.append(reset);
     }
+    content.append(settingsButton("Сбросить цвета этой палитры", () => resetPalette([mode])));
   }
 
   const wallpapers = settingsGroup("Обои");
@@ -261,6 +279,49 @@ function renderAppearance() {
   addField(wallpapers, "Тонирование обоев", wallpaper, "shade", {
     type: "range", min: 0, max: 90, change: () => paintAppearance(draftSettings),
   });
+}
+
+function renderPersonalThemes(theme) {
+  const section = settingsGroup("Мои темы");
+  const library = draftSettings.personalThemes ??= [];
+  const selection = { index: "" };
+  const pick = addField(section, "Сохранённая тема", selection, "index", {
+    choices: [["", "Выбрать тему"], ...library.map((item, index) => [String(index), item.name])],
+    change: (index) => {
+      apply.disabled = remove.disabled = index === "";
+      name.value = index === "" ? "" : library[Number(index)].name;
+    },
+  });
+  const actions = settingNode("div", "", "settings-inline");
+  const apply = settingsButton("Применить тему", () => {
+    Object.assign(theme, personalThemeSnapshot(library[Number(selection.index)].theme));
+    paintAppearance(draftSettings);
+    renderSettings();
+  });
+  const remove = settingsButton("Удалить тему", () => {
+    library.splice(Number(selection.index), 1);
+    renderSettings();
+  });
+  apply.disabled = remove.disabled = true;
+  actions.append(apply, remove);
+  section.append(actions);
+  const name = addField(section, "Название собственной темы", {}, "name");
+  name.maxLength = 60;
+  section.append(settingsButton("Запомнить текущую тему", () => {
+    const title = name.value.trim();
+    if (!title) {
+      notifySettings("Укажи название темы.");
+      name.focus();
+      return;
+    }
+    const index = library.findIndex((item) => item.name === title);
+    const entry = { name: title, theme: personalThemeSnapshot(theme) };
+    if (index < 0) library.push(entry);
+    else library[index] = entry;
+    renderSettings();
+    notifySettings("Тема добавлена в список. Нажми «Сохранить», чтобы записать изменения.");
+  }));
+  pick.disabled = !library.length;
 }
 
 function choicesFocus(group, id) {
@@ -615,7 +676,9 @@ settingsPanel.addEventListener("close", () => {
   paintAppearance(pageSettings);
 });
 byId("settings-reset").addEventListener("click", () => {
+  const library = draftSettings.personalThemes;
   draftSettings = structuredClone(pageDefaults);
+  if (library?.length) draftSettings.personalThemes = library;
   fileTasks.clear();
   paintAppearance(draftSettings);
   renderSettings(true);

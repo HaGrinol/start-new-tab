@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Старт — новая вкладка",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "minimum_chrome_version": "123",
   "description": "Настраиваемая новая вкладка с поиском, ярлыками и HTML-блоками.",
   "permissions": ["search", "favicon"],

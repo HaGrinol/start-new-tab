@@ -198,6 +198,7 @@
 
 .setting-color-inputs { display: flex; gap: .35rem; align-items: end; min-inline-size: 0; }
 .setting-color-inputs > .setting-field { flex: 1 1 0; }
+.setting-color-reset { block-size: 2.45rem; padding-inline: .5rem; }
 .setting-color {
   flex: 0 0 2.3rem;
   inline-size: 2.3rem;

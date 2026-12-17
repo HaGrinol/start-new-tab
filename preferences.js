@@ -67,7 +67,13 @@ function combineSettings(base, overrides) {
 function loadPageSettings(defaults) {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
-    if (isRecord(saved)) return combineSettings(defaults, saved);
+    if (isRecord(saved)) {
+      const settings = combineSettings(defaults, saved);
+      for (const mode of ["light", "dark"]) {
+        if (isRecord(saved.theme?.[mode])) settings.theme[mode] = saved.theme[mode];
+      }
+      return settings;
+    }
   } catch {
     // The local config is usable when browser storage is unavailable or invalid.
   }
@@ -82,11 +88,22 @@ function themeFor(theme = {}) {
   const id = Object.hasOwn(PAGE_THEMES, theme.preset) ? theme.preset : "chrome";
   const preset = PAGE_THEMES[id];
   const mode = ["auto", "dark", "light"].includes(theme.mode) ? theme.mode : preset.mode;
+  const overrides = (mode) => Object.fromEntries(Object.entries(theme[mode] ?? {})
+    .filter(([, value]) => typeof value === "string" && value.trim()));
   return {
     id, mode,
-    light: { ...preset.light, ...theme.light },
-    dark: { ...preset.dark, ...theme.dark },
+    light: { ...preset.light, ...overrides("light") },
+    dark: { ...preset.dark, ...overrides("dark") },
   };
+}
+
+function personalThemeSnapshot(theme) {
+  return structuredClone({
+    preset: theme.preset,
+    mode: theme.mode,
+    light: theme.light ?? {},
+    dark: theme.dark ?? {},
+  });
 }
 
 function wallpaperFor(wallpaper = {}) {
